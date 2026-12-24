@@ -4,17 +4,19 @@ import json
 import time
 import asyncio
 import urllib.request
-import urllib.error
 from datetime import datetime, timedelta, timezone
 
 import requests
 import edge_tts
+import numpy as np
+
+from PIL import Image, ImageDraw
 
 from moviepy.editor import (
     AudioFileClip,
-    VideoFileClip,
+    VideoClip,
     concatenate_videoclips,
-    vfx
+    concatenate_audioclips
 )
 
 from googleapiclient.discovery import build
@@ -27,156 +29,123 @@ from googleapiclient.errors import HttpError
 
 API_KEY = os.environ.get("GEMINI_API_KEY")
 YOUTUBE_API_KEY = os.environ.get("YOUTUBE_API_KEY")
-PIXABAY_API_KEY = os.environ.get("PIXABAY_API_KEY")
 
 MODEL = "gemini-3.5-flash-lite"
-VOICE = "ar-MA-MounaNeural"
+
+VOICE_A = "ar-MA-MounaNeural"
+VOICE_B = "ar-MA-JamalNeural"
 
 SCOPES = [
     "https://www.googleapis.com/auth/youtube.upload"
 ]
 
+WIDTH = 720
+HEIGHT = 1280
+FPS = 24
+
 
 # =====================================
-# 1. SEARCH POPULAR YOUTUBE VIDEOS
+# 1. YOUTUBE TRENDS
 # =====================================
 
 def search_youtube_trends():
 
     if not YOUTUBE_API_KEY:
-        print("WARNING: YOUTUBE_API_KEY missing.")
         return []
-
-    print("Searching popular YouTube videos...")
 
     url = "https://www.googleapis.com/youtube/v3/search"
 
     published_after = (
-        datetime.now(timezone.utc) -
-        timedelta(days=30)
+        datetime.now(timezone.utc)
+        - timedelta(days=30)
     ).isoformat(timespec="seconds").replace(
         "+00:00", "Z"
     )
 
     params = {
         "part": "snippet",
-        "q": "قصص قصيرة حقائق غريبة معلومات",
+        "q": "قصص قصيرة مغربية",
         "type": "video",
         "order": "viewCount",
         "publishedAfter": published_after,
-        "maxResults": 10,
+        "maxResults": 5,
         "regionCode": "MA",
         "relevanceLanguage": "ar",
         "key": YOUTUBE_API_KEY
     }
 
     try:
-
         response = requests.get(
             url,
             params=params,
             timeout=30
         )
-
         response.raise_for_status()
 
-        data = response.json()
-        trends = []
-
-        for item in data.get("items", []):
-
-            snippet = item.get("snippet", {})
-
-            trends.append({
-                "title": snippet.get("title", ""),
-                "description": snippet.get(
-                    "description", ""
-                )[:300],
-                "channel": snippet.get(
-                    "channelTitle", ""
-                ),
-                "published": snippet.get(
-                    "publishedAt", ""
-                )
-            })
-
-        print("Found", len(trends), "popular videos.")
-
-        return trends
+        return [
+            {
+                "title": item["snippet"].get("title", "")
+            }
+            for item in response.json().get("items", [])
+        ]
 
     except Exception as error:
-
-        print("YouTube search error:", error)
-
+        print("Trends error:", error)
         return []
 
 
 # =====================================
-# 2. GENERATE ORIGINAL STORY
+# 2. GENERATE MOROCCAN STORY
 # =====================================
 
 def generate_story():
 
     trends = search_youtube_trends()
 
-    trends_text = json.dumps(
-        trends,
-        ensure_ascii=False,
-        indent=2
-    )
-
     prompt = f"""
-أنت كاتب محترف لفيديوهات Shorts العربية.
+أنت كاتب قصص كرتونية محترف للأطفال والعائلات.
 
-هذه معلومات عن فيديوهات مشهورة:
+اكتب قصة أصلية كاملة بالدارجة المغربية الطبيعية.
 
-{trends_text}
-
-أنشئ محتوى أصلياً وجذاباً.
+مواضيع الفيديوهات الرائجة للاستلهام فقط:
+{json.dumps(trends, ensure_ascii=False)}
 
 الشروط:
-- لا تنسخ أي قصة أو فيديو.
-- اختر موضوعاً يثير فضول الناس.
-- نوّع المواضيع بين القصص والحقائق
-  والغموض اللطيف والتاريخ والعلوم.
-- اجعل المحتوى مناسباً للعائلات.
-- تجنب العنف والمشاهد المخيفة.
-- ابدأ بجملة تشد الانتباه.
-- اجعل النهاية مفاجئة أو مفيدة.
-- مدة الفيديو حوالي 60 ثانية.
-- استعمل العربية الواضحة.
-- اجعل كل مشهد قابلاً للبحث عنه كفيديو
-  واقعي أو سينمائي في Pixabay.
-- لا تكتب أسماء علامات تجارية أو شخصيات
-  محمية بحقوق النشر.
+- القصة بالدارجة المغربية فقط.
+- قصة واحدة مترابطة من البداية للنهاية.
+- شخصيتان فقط: A و B.
+- الشخصيات هما ياسين وسلمى.
+- حوار طبيعي وممتع بين الشخصيتين.
+- كل شخصية تتكلم بنفسها، لا تستعمل راوياً.
+- لا تستعمل العربية الفصحى.
+- بداية مشوقة ونهاية جميلة أو مفاجئة.
+- القصة مناسبة للعائلات.
+- بدون عنف أو رعب.
+- من 8 إلى 12 جملة حوارية.
+- كل جملة قصيرة وسهلة النطق.
+- المشاهد تكون متتابعة وتكمل بعضها.
 
 أعد JSON فقط بهذا الشكل:
 
 {{
-"title": "عنوان جذاب",
-"story": "نص القصة",
-"description": "وصف الفيديو",
-"hashtags": [
-"#Shorts",
-"#قصص_قصيرة",
-"#معلومات"
-],
-"tags": [
-"قصص قصيرة",
-"معلومات",
-"Shorts"
-],
+"title": "عنوان القصة بالدارجة",
+"description": "وصف قصير",
+"hashtags": ["#Shorts", "#قصص_كرتونية"],
+"tags": ["قصص كرتونية", "الدارجة المغربية"],
 "scenes": [
-"cinematic village aerial view",
-"person walking in forest",
-"beautiful mountain landscape",
-"old house cinematic video",
-"sunset cinematic landscape"
+{{
+"background": "وصف المكان",
+"dialogue": [
+{{"speaker": "A", "text": "الجملة بالدارجة"}},
+{{"speaker": "B", "text": "الجواب بالدارجة"}}
+]
+}}
 ]
 }}
 
-اجعل scenes خمس عبارات بحث بالإنجليزية
-تصف مشاهد متحركة مناسبة للقصة.
+يجب أن تحتوي القصة على 4 إلى 6 مشاهد.
+كل مشهد يحتوي على جملتين أو أكثر.
+استعمل A و B فقط كأسماء للمتحدثين.
 """
 
     url = (
@@ -185,13 +154,9 @@ def generate_story():
     )
 
     data = {
-        "contents": [
-            {
-                "parts": [
-                    {"text": prompt}
-                ]
-            }
-        ],
+        "contents": [{
+            "parts": [{"text": prompt}]
+        }],
         "generationConfig": {
             "responseMimeType": "application/json",
             "temperature": 0.9
@@ -203,7 +168,6 @@ def generate_story():
     for attempt in range(4):
 
         try:
-
             req = urllib.request.Request(
                 url,
                 data=json.dumps(data).encode("utf-8"),
@@ -217,58 +181,43 @@ def generate_story():
             with urllib.request.urlopen(
                 req, timeout=90
             ) as response:
-
                 result = json.loads(
                     response.read().decode("utf-8")
                 )
 
             break
 
-        except urllib.error.HTTPError as error:
+        except Exception as error:
 
-            print("Gemini error:", error.code)
+            print("Gemini error:", error)
 
-            if error.code not in (
-                429, 500, 502, 503, 504
-            ) or attempt == 3:
+            if attempt == 3:
                 raise
 
             time.sleep(10 * (attempt + 1))
 
-    if not result or not result.get("candidates"):
-
-        raise RuntimeError(
-            "Gemini did not return a valid story."
-        )
-
-    raw_text = (
+    raw = (
         result["candidates"][0]
         ["content"]["parts"][0]["text"]
     )
 
-    story = json.loads(raw_text)
+    story = json.loads(raw)
 
-    for key in ["title", "story", "scenes"]:
+    if not story.get("scenes"):
+        raise ValueError("No scenes generated.")
 
-        if key not in story:
-            raise ValueError(
-                f"Missing story field: {key}"
-            )
+    for scene in story["scenes"]:
 
-    story.setdefault(
-        "description",
-        story["story"]
-    )
+        if not isinstance(scene.get("dialogue"), list):
+            raise ValueError("Invalid dialogue.")
 
-    story.setdefault(
-        "hashtags",
-        ["#Shorts", "#قصص_قصيرة"]
-    )
+        for line in scene["dialogue"]:
 
-    story.setdefault(
-        "tags",
-        ["قصص قصيرة", "معلومات"]
-    )
+            if line.get("speaker") not in ["A", "B"]:
+                line["speaker"] = "A"
+
+            if not line.get("text"):
+                raise ValueError("Empty dialogue.")
 
     os.makedirs("stories", exist_ok=True)
 
@@ -276,289 +225,376 @@ def generate_story():
         "stories/latest.json",
         "w",
         encoding="utf-8"
-    ) as f:
-
+    ) as file:
         json.dump(
             story,
-            f,
+            file,
             ensure_ascii=False,
             indent=2
         )
 
-    print("Original story:", story["title"])
+    print("Story created:", story["title"])
 
     return story
 
 
 # =====================================
-# 3. SEARCH AND DOWNLOAD PIXABAY VIDEOS
+# 3. DRAW CARTOON BACKGROUND
 # =====================================
 
-def download_video(query, number):
+def draw_background(draw, scene_number):
 
-    if not PIXABAY_API_KEY:
-        raise ValueError(
-            "PIXABAY_API_KEY is missing."
+    palettes = [
+        ("#87CEEB", "#65A94D"),
+        ("#F5D6A5", "#C58A50"),
+        ("#A7D8F0", "#5EAD82"),
+        ("#F7C8A5", "#D68B70"),
+        ("#B9C9F0", "#638E9E"),
+        ("#FFE0A8", "#83B77A")
+    ]
+
+    sky, ground = palettes[
+        scene_number % len(palettes)
+    ]
+
+    draw.rectangle(
+        (0, 0, WIDTH, HEIGHT),
+        fill=sky
+    )
+
+    draw.rectangle(
+        (0, 850, WIDTH, HEIGHT),
+        fill=ground
+    )
+
+    # Sun
+    draw.ellipse(
+        (530, 90, 650, 210),
+        fill="#FFD54F"
+    )
+
+    # Clouds
+    for x, y in [(100, 160), (340, 260)]:
+
+        draw.ellipse(
+            (x, y, x + 100, y + 50),
+            fill="white"
         )
 
-    os.makedirs("videos", exist_ok=True)
+        draw.ellipse(
+            (x + 35, y - 25, x + 125, y + 45),
+            fill="white"
+        )
 
-    cache_file = "pixabay_cache.json"
+    # Simple buildings
+    draw.rectangle(
+        (0, 610, 150, 900),
+        fill="#E7B88A"
+    )
 
-    try:
+    draw.rectangle(
+        (570, 570, 720, 900),
+        fill="#D99D7A"
+    )
 
-        with open(
-            cache_file,
-            "r",
-            encoding="utf-8"
-        ) as f:
+    # Windows
+    for x in [25, 85, 595, 655]:
 
-            cache = json.load(f)
+        draw.rectangle(
+            (x, 670, x + 35, 725),
+            fill="#8BC9E8"
+        )
 
-    except (FileNotFoundError, json.JSONDecodeError):
+    # Trees
+    for x in [190, 540]:
 
-        cache = {}
+        draw.rectangle(
+            (x + 25, 760, x + 55, 920),
+            fill="#80502C"
+        )
 
-    cache_key = str(query).lower().strip()
+        draw.ellipse(
+            (x - 20, 680, x + 100, 810),
+            fill="#267C46"
+        )
 
-    cached = cache.get(cache_key)
 
-    if (
-        cached
-        and time.time() - cached.get("time", 0) < 86400
-    ):
+# =====================================
+# 4. DRAW CARTOON CHARACTERS
+# =====================================
 
-        hits = cached.get("hits", [])
+def draw_character(draw, x, y, character, speaking):
 
-        print("Using cached Pixabay results.")
+    if character == "A":
+
+        shirt = "#E84A5F"
+        hair = "#39251F"
+        skin = "#D99A70"
 
     else:
 
-        print("Searching Pixabay:", query)
+        shirt = "#3478D4"
+        hair = "#241B18"
+        skin = "#C98962"
 
-        response = requests.get(
-            "https://pixabay.com/api/videos/",
-            params={
-                "key": PIXABAY_API_KEY,
-                "q": query,
-                "video_type": "all",
-                "safesearch": "true",
-                "min_height": 720,
-                "per_page": 5,
-                "order": "popular"
-            },
-            timeout=30
+    # Body
+    draw.rounded_rectangle(
+        (x - 85, y + 180, x + 85, y + 470),
+        radius=35,
+        fill=shirt
+    )
+
+    # Neck
+    draw.rectangle(
+        (x - 22, y + 140, x + 22, y + 210),
+        fill=skin
+    )
+
+    # Head
+    draw.ellipse(
+        (x - 95, y - 35, x + 95, y + 175),
+        fill=skin
+    )
+
+    # Hair
+    draw.pieslice(
+        (x - 100, y - 65, x + 100, y + 110),
+        180,
+        360,
+        fill=hair
+    )
+
+    # Eyes
+    draw.ellipse(
+        (x - 48, y + 65, x - 28, y + 88),
+        fill="white"
+    )
+
+    draw.ellipse(
+        (x + 28, y + 65, x + 48, y + 88),
+        fill="white"
+    )
+
+    draw.ellipse(
+        (x - 41, y + 70, x - 33, y + 82),
+        fill="#211A18"
+    )
+
+    draw.ellipse(
+        (x + 35, y + 70, x + 43, y + 82),
+        fill="#211A18"
+    )
+
+    # Mouth animation
+    if speaking:
+        draw.ellipse(
+            (x - 18, y + 112, x + 18, y + 148),
+            fill="#6D2525"
+        )
+    else:
+        draw.arc(
+            (x - 20, y + 110, x + 20, y + 145),
+            10,
+            170,
+            fill="#6D2525",
+            width=5
         )
 
-        response.raise_for_status()
+    # Speech bubble
+    if speaking:
 
-        hits = response.json().get("hits", [])
+        draw.ellipse(
+            (x - 125, y - 130, x + 125, y - 55),
+            fill="white",
+            outline="#333333",
+            width=4
+        )
 
-        cache[cache_key] = {
-            "time": time.time(),
-            "hits": hits
-        }
+        for dot in [-25, 0, 25]:
 
-        with open(
-            cache_file,
-            "w",
-            encoding="utf-8"
-        ) as f:
-
-            json.dump(
-                cache,
-                f,
-                ensure_ascii=False
+            draw.ellipse(
+                (x + dot - 6, y - 100,
+                 x + dot + 6, y - 88),
+                fill="#333333"
             )
 
-    if not hits:
 
-        raise RuntimeError(
-            f"No Pixabay video found for: {query}"
+# =====================================
+# 5. DRAW ANIMATED FRAME
+# =====================================
+
+def make_frame_function(scene_number, speaker):
+
+    def make_frame(t):
+
+        image = Image.new(
+            "RGB",
+            (WIDTH, HEIGHT),
+            "white"
         )
 
-    video_url = None
+        draw = ImageDraw.Draw(image)
 
-    for hit in hits:
-
-        videos = hit.get("videos", {})
-
-        video_url = (
-            videos.get("medium", {}).get("url")
-            or videos.get("small", {}).get("url")
-            or videos.get("tiny", {}).get("url")
+        draw_background(
+            draw,
+            scene_number
         )
 
-        if video_url:
-            break
-
-    if not video_url:
-
-        raise RuntimeError(
-            "Pixabay returned no usable video URL."
+        # Small movement while speaking
+        movement = int(
+            8 * abs(np.sin(t * 5))
         )
 
-    path = f"videos/scene_{number}.mp4"
+        draw_character(
+            draw,
+            220,
+            450 + movement,
+            "A",
+            speaker == "A" and int(t * 8) % 2 == 0
+        )
 
-    print("Downloading video scene", number)
+        draw_character(
+            draw,
+            500,
+            450 + movement,
+            "B",
+            speaker == "B" and int(t * 8) % 2 == 0
+        )
 
-    video_response = requests.get(
-        video_url,
-        timeout=90
+        return np.array(image)
+
+    return make_frame
+
+
+# =====================================
+# 6. CREATE CHARACTER VOICES
+# =====================================
+
+async def create_voice(text, speaker, path):
+
+    voice = (
+        VOICE_A if speaker == "A"
+        else VOICE_B
     )
 
-    video_response.raise_for_status()
-
-    with open(path, "wb") as f:
-
-        f.write(video_response.content)
-
-    return path
-
-
-# =====================================
-# 4. ARABIC VOICE
-# =====================================
-
-async def make_voice(text):
-
-    voice = edge_tts.Communicate(
+    communicate = edge_tts.Communicate(
         text,
-        VOICE
+        voice,
+        rate="+5%"
     )
 
-    await voice.save("voice.mp3")
+    await communicate.save(path)
 
 
 # =====================================
-# 5. CREATE SHORT VIDEO
+# 7. CREATE CARTOON VIDEO
 # =====================================
 
 def make_video(story):
 
-    print("Creating Arabic voice...")
+    print("Creating cartoon story...")
 
-    asyncio.run(
-        make_voice(story["story"])
-    )
+    os.makedirs("audio", exist_ok=True)
 
-    audio = AudioFileClip("voice.mp3")
+    video_clips = []
+    audio_clips = []
 
-    duration = audio.duration
-
-    scenes = story.get("scenes", [])
-
-    if not isinstance(scenes, list) or not scenes:
-
-        scenes = [
-            "cinematic nature landscape"
-        ] * 5
-
-    clips = []
-    source_clips = []
-
-    scene_duration = duration / len(scenes)
-
-    video = None
+    segment_number = 0
 
     try:
 
-        for i, scene in enumerate(scenes):
+        for scene_number, scene in enumerate(
+            story["scenes"]
+        ):
 
             print(
-                f"Preparing scene {i + 1}/{len(scenes)}"
+                "Preparing scene",
+                scene_number + 1
             )
 
-            path = download_video(
-                str(scene),
-                i + 1
-            )
+            for line in scene["dialogue"]:
 
-            source = VideoFileClip(path)
+                segment_number += 1
 
-            source_clips.append(source)
+                speaker = line["speaker"]
+                text = line["text"]
 
-            if source.duration < scene_duration:
-
-                clip = source.fx(
-                    vfx.loop,
-                    duration=scene_duration
+                audio_path = (
+                    f"audio/dialogue_{segment_number}.mp3"
                 )
 
-            else:
-
-                clip = source.subclip(
-                    0,
-                    scene_duration
+                print(
+                    "Generating voice:",
+                    speaker
                 )
 
-            clip = clip.set_audio(None)
+                asyncio.run(
+                    create_voice(
+                        text,
+                        speaker,
+                        audio_path
+                    )
+                )
 
-            scale = max(
-                1080 / clip.w,
-                1920 / clip.h
-            )
+                audio = AudioFileClip(audio_path)
 
-            clip = clip.resize(scale)
+                duration = audio.duration
 
-            clip = clip.crop(
-                x_center=clip.w / 2,
-                y_center=clip.h / 2,
-                width=1080,
-                height=1920
-            )
+                frame_function = make_frame_function(
+                    scene_number,
+                    speaker
+                )
 
-            clip = clip.set_duration(
-                scene_duration
-            )
+                clip = VideoClip(
+                    make_frame=frame_function,
+                    duration=duration
+                )
 
-            clips.append(clip)
+                clip = clip.set_audio(audio)
 
-        video = concatenate_videoclips(
-            clips,
+                video_clips.append(clip)
+                audio_clips.append(audio)
+
+        if not video_clips:
+            raise RuntimeError("No video scenes created.")
+
+        final_video = concatenate_videoclips(
+            video_clips,
             method="compose"
         )
 
-        video = video.set_audio(audio)
-
-        video.write_videofile(
+        final_video.write_videofile(
             "video.mp4",
-            fps=24,
+            fps=FPS,
             codec="libx264",
             audio_codec="aac",
-            preset="ultrafast"
+            preset="ultrafast",
+            threads=2
         )
 
-        print("MOVING VIDEO CREATED SUCCESSFULLY!")
+        print("CARTOON VIDEO CREATED!")
+
+        final_video.close()
 
     finally:
 
-        if video is not None:
-
-            try:
-                video.close()
-            except Exception:
-                pass
-
-        for clip in clips:
+        for clip in video_clips:
 
             try:
                 clip.close()
             except Exception:
                 pass
 
-        for source in source_clips:
+        for audio in audio_clips:
 
             try:
-                source.close()
+                audio.close()
             except Exception:
                 pass
 
-        audio.close()
-
 
 # =====================================
-# 6. UPLOAD TO YOUTUBE
+# 8. UPLOAD TO YOUTUBE
 # =====================================
 
 def upload_to_youtube(story):
@@ -625,19 +661,18 @@ def upload_to_youtube(story):
 
     hashtags = story.get(
         "hashtags",
-        ["#Shorts", "#قصص_قصيرة"]
+        ["#Shorts", "#قصص_كرتونية"]
     )
 
     description = (
-        story.get("description", story["story"])
+        story.get("description", "")
         + "\n\n"
         + " ".join(hashtags)
-        + "\n\nVideo clips: Pixabay"
     )
 
     tags = story.get(
         "tags",
-        ["قصص قصيرة", "معلومات"]
+        ["قصص كرتونية", "الدارجة المغربية"]
     )
 
     tags = list(dict.fromkeys(
@@ -722,21 +757,14 @@ def upload_to_youtube(story):
 
 
 # =====================================
-# 7. MAIN
+# 9. MAIN
 # =====================================
 
 if __name__ == "__main__":
 
     if not API_KEY:
-
         raise ValueError(
             "GEMINI_API_KEY is missing"
-        )
-
-    if not PIXABAY_API_KEY:
-
-        raise ValueError(
-            "PIXABAY_API_KEY is missing"
         )
 
     story = generate_story()

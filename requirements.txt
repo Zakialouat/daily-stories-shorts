@@ -1,7 +1,8 @@
+
 google-api-python-client
 google-auth-oauthlib
 google-auth-httplib2
 edge-tts
 moviepy==1.0.3
-Pillow
+Pillow==9.5.0
 requests

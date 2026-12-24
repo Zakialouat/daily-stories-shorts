@@ -14,36 +14,35 @@ from moviepy.editor import (
     concatenate_videoclips
 )
 
+from googleapiclient.discovery import build
+from googleapiclient.http import MediaFileUpload
+from google.oauth2.credentials import Credentials
+from google.auth.transport.requests import Request
+
 API_KEY = os.environ.get("GEMINI_API_KEY")
 MODEL = "gemini-3.5-flash-lite"
 VOICE = "ar-MA-MounaNeural"
 
+SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
+
 
 def generate_story():
-    if not API_KEY:
-        raise ValueError("GEMINI_API_KEY is missing")
-
     prompt = """
-اكتب قصة غامضة ومشوقة باللغة العربية.
-مناسبة لفيديو YouTube Shorts مدته حوالي 60 ثانية.
-ابدأ بجملة قوية تجذب المشاهد.
-اجعل القصة ممتعة ومترابطة.
-لا تقدم قصة خيالية على أنها حقيقة.
-اختم بسؤال يشجع المشاهد على التعليق.
-
-أعد النتيجة بصيغة JSON فقط:
+اكتب قصة غامضة ومشوقة بالعربية لفيديو Shorts مدته حوالي 60 ثانية.
+ابدأ بجملة قوية واختم بسؤال للمشاهد.
+أعد JSON فقط:
 {
-  "title": "عنوان القصة",
-  "story": "نص القصة",
-  "scenes": [
-    "mysterious old house",
-    "dark forest at night",
-    "empty street at night",
-    "mysterious door",
-    "dark abandoned room"
-  ]
+ "title": "عنوان القصة",
+ "story": "نص القصة",
+ "scenes": [
+ "mysterious old house",
+ "dark forest at night",
+ "empty street at night",
+ "mysterious door",
+ "dark abandoned room"
+ ]
 }
-اجعل scenes خمس عبارات بحث باللغة الإنجليزية.
+اجعل scenes خمس عبارات بحث بالإنجليزية.
 """
 
     url = (
@@ -53,9 +52,7 @@ def generate_story():
 
     data = {
         "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {
-            "responseMimeType": "application/json"
-        }
+        "generationConfig": {"responseMimeType": "application/json"}
     }
 
     req = urllib.request.Request(
@@ -68,51 +65,27 @@ def generate_story():
         method="POST"
     )
 
-    result = None
-
     for attempt in range(4):
         try:
-            print(f"Connecting to Gemini: attempt {attempt + 1}/4")
-
             with urllib.request.urlopen(req, timeout=90) as response:
-                result = json.loads(
-                    response.read().decode("utf-8")
-                )
-
+                result = json.loads(response.read().decode("utf-8"))
             break
-
         except urllib.error.HTTPError as error:
-            print("Gemini HTTP error:", error.code)
-            print(error.read().decode("utf-8"))
-
-            if error.code not in (429, 500, 502, 503, 504):
-                raise
-
-            if attempt == 3:
-                raise
-
-            time.sleep(10 * (attempt + 1))
-
-        except Exception:
-            if attempt == 3:
+            print("Gemini error:", error.code)
+            if error.code not in (429, 500, 502, 503, 504) or attempt == 3:
                 raise
             time.sleep(10 * (attempt + 1))
 
-    if result is None:
-        raise RuntimeError("Gemini did not return a result")
-
-    story_text = result["candidates"][0]["content"]["parts"][0]["text"]
-    story = json.loads(story_text)
-
-    if not story.get("title") or not story.get("story"):
-        raise ValueError("Story title or text is missing")
+    story = json.loads(
+        result["candidates"][0]["content"]["parts"][0]["text"]
+    )
 
     os.makedirs("stories", exist_ok=True)
 
-    with open("stories/latest.json", "w", encoding="utf-8") as file:
-        json.dump(story, file, ensure_ascii=False, indent=2)
+    with open("stories/latest.json", "w", encoding="utf-8") as f:
+        json.dump(story, f, ensure_ascii=False, indent=2)
 
-    print("Story generated:", story["title"])
+    print("Story:", story["title"])
     return story
 
 
@@ -131,12 +104,11 @@ def download_image(query, number):
         "format": "json"
     }
 
+    headers = {"User-Agent": "DailyStoriesBot/1.0"}
+
     try:
         response = requests.get(
-            url,
-            params=params,
-            timeout=30,
-            headers={"User-Agent": "DailyStoriesBot/1.0"}
+            url, params=params, headers=headers, timeout=30
         )
         response.raise_for_status()
 
@@ -146,33 +118,27 @@ def download_image(query, number):
             info = page.get("imageinfo", [{}])[0]
             image_url = info.get("thumburl") or info.get("url")
 
-            if not image_url:
-                continue
+            if image_url:
+                image = requests.get(
+                    image_url, headers=headers, timeout=30
+                )
+                image.raise_for_status()
 
-            image_response = requests.get(image_url, timeout=30)
-            image_response.raise_for_status()
-
-            path = f"image_{number}.jpg"
-
-            with open(path, "wb") as file:
-                file.write(image_response.content)
-
-            print("Image downloaded:", path)
-            return path
+                path = f"image_{number}.jpg"
+                with open(path, "wb") as f:
+                    f.write(image.content)
+                return path
 
     except Exception as error:
         print("Image search error:", error)
 
-    print("Using fallback image")
-
     fallback = f"https://picsum.photos/1080/1920?random={number}"
-    response = requests.get(fallback, timeout=30)
-    response.raise_for_status()
+    image = requests.get(fallback, timeout=30)
+    image.raise_for_status()
 
     path = f"image_{number}.jpg"
-
-    with open(path, "wb") as file:
-        file.write(response.content)
+    with open(path, "wb") as f:
+        f.write(image.content)
 
     return path
 
@@ -190,7 +156,6 @@ def make_video(story):
     duration = audio.duration
 
     scenes = story.get("scenes", [])
-
     if not isinstance(scenes, list) or not scenes:
         scenes = ["mysterious dark forest"] * 5
 
@@ -201,7 +166,6 @@ def make_video(story):
         print(f"Preparing scene {i + 1}/{len(scenes)}")
 
         path = download_image(str(scene), i + 1)
-
         clip = ImageClip(path).set_duration(scene_duration)
 
         scale = max(1080 / clip.w, 1920 / clip.h)
@@ -230,8 +194,6 @@ def make_video(story):
     video = concatenate_videoclips(clips, method="compose")
     video = video.set_audio(audio)
 
-    print("Rendering video...")
-
     video.write_videofile(
         "video.mp4",
         fps=24,
@@ -249,6 +211,70 @@ def make_video(story):
     print("VIDEO CREATED SUCCESSFULLY!")
 
 
+def upload_to_youtube(story):
+    client_id = os.environ.get("YOUTUBE_CLIENT_ID")
+    client_secret = os.environ.get("YOUTUBE_CLIENT_SECRET")
+    refresh_token = os.environ.get("YOUTUBE_REFRESH_TOKEN")
+
+    if not all([client_id, client_secret, refresh_token]):
+        raise ValueError("YouTube OAuth secrets are missing")
+
+    credentials = Credentials(
+        token=None,
+        refresh_token=refresh_token,
+        token_uri="https://oauth2.googleapis.com/token",
+        client_id=client_id,
+        client_secret=client_secret,
+        scopes=SCOPES
+    )
+
+    credentials.refresh(Request())
+
+    youtube = build(
+        "youtube", "v3", credentials=credentials
+    )
+
+    title = story["title"][:95]
+
+    body = {
+        "snippet": {
+            "title": title,
+            "description": (
+                story["story"] +
+                "\n\n#قصص #غموض #Shorts"
+            ),
+            "tags": ["قصص", "غموض", "Shorts"],
+            "categoryId": "22"
+        },
+        "status": {
+            "privacyStatus": "private",
+            "selfDeclaredMadeForKids": False
+        }
+    }
+
+    media = MediaFileUpload(
+        "video.mp4",
+        mimetype="video/mp4",
+        resumable=True
+    )
+
+    request = youtube.videos().insert(
+        part="snippet,status",
+        body=body,
+        media_body=media
+    )
+
+    response = request.execute()
+
+    print("YOUTUBE UPLOAD SUCCESS!")
+    print("Video ID:", response["id"])
+
+
 if __name__ == "__main__":
+    if not API_KEY:
+        raise ValueError("GEMINI_API_KEY is missing")
+
     story = generate_story()
     make_video(story)
+
+    upload_to_youtube(story)

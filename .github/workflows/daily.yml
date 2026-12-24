@@ -45,8 +45,9 @@ jobs:
           git config user.name "Stories Bot"
           git config user.email "bot@users.noreply.github.com"
           git add stories/
-          git commit -m "Generate daily story" || echo "No changes"
-          git push
+          git commit -m "Generate daily story" || echo "No changes to commit"
+          git pull --rebase origin main
+          git push origin main
 
       - name: Save video as artifact
         uses: actions/upload-artifact@v4

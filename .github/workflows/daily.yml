@@ -22,19 +22,22 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install FFmpeg
+      - name: Install system tools
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg
 
       - name: Install Python libraries
         run: |
-          pip install --upgrade pip
+          python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Generate video
+      - name: Generate video and upload to YouTube
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
         run: python generate.py
 
       - name: Save story
@@ -44,3 +47,10 @@ jobs:
           git add stories/
           git commit -m "Generate daily story" || echo "No changes"
           git push
+
+      - name: Save video as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-story-video
+          path: video.mp4
+          retention-days: 7

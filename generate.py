@@ -1,3 +1,4 @@
+
 import os
 import json
 import time
@@ -10,9 +11,10 @@ import requests
 import edge_tts
 
 from moviepy.editor import (
-    ImageClip,
     AudioFileClip,
-    concatenate_videoclips
+    VideoFileClip,
+    concatenate_videoclips,
+    vfx
 )
 
 from googleapiclient.discovery import build
@@ -25,6 +27,7 @@ from googleapiclient.errors import HttpError
 
 API_KEY = os.environ.get("GEMINI_API_KEY")
 YOUTUBE_API_KEY = os.environ.get("YOUTUBE_API_KEY")
+PIXABAY_API_KEY = os.environ.get("PIXABAY_API_KEY")
 
 MODEL = "gemini-3.5-flash-lite"
 VOICE = "ar-MA-MounaNeural"
@@ -42,7 +45,6 @@ def search_youtube_trends():
 
     if not YOUTUBE_API_KEY:
         print("WARNING: YOUTUBE_API_KEY missing.")
-        print("Using original story ideas instead.")
         return []
 
     print("Searching popular YouTube videos...")
@@ -58,7 +60,7 @@ def search_youtube_trends():
 
     params = {
         "part": "snippet",
-        "q": "قصص أطفال قصص قصيرة",
+        "q": "قصص قصيرة حقائق غريبة معلومات",
         "type": "video",
         "order": "viewCount",
         "publishedAfter": published_after,
@@ -69,6 +71,7 @@ def search_youtube_trends():
     }
 
     try:
+
         response = requests.get(
             url,
             params=params,
@@ -78,7 +81,6 @@ def search_youtube_trends():
         response.raise_for_status()
 
         data = response.json()
-
         trends = []
 
         for item in data.get("items", []):
@@ -124,25 +126,29 @@ def generate_story():
     )
 
     prompt = f"""
-أنت كاتب محترف لقصص الفيديوهات القصيرة العربية.
+أنت كاتب محترف لفيديوهات Shorts العربية.
 
-هذه معلومات عن فيديوهات مشهورة في مجال القصص:
+هذه معلومات عن فيديوهات مشهورة:
 
 {trends_text}
 
-حلل المواضيع والعناوين التي تجذب الاهتمام.
+أنشئ محتوى أصلياً وجذاباً.
 
-مهم جداً:
-- لا تنسخ أي قصة موجودة.
-- لا تعيد كتابة فيديو مشهور بنفس الأحداث.
-- أنشئ قصة أصلية تماماً.
-- استعمل الاتجاهات فقط لاختيار أفكار جذابة.
-- القصة مناسبة للأطفال والعائلات.
-- تجنب الرعب العنيف والمشاهد المخيفة جداً.
-- اجعل البداية مشوقة.
-- اجعل النهاية مفاجئة ولطيفة.
-- اجعل القصة مناسبة لفيديو Shorts مدته حوالي 60 ثانية.
-- اكتب باللغة العربية الواضحة.
+الشروط:
+- لا تنسخ أي قصة أو فيديو.
+- اختر موضوعاً يثير فضول الناس.
+- نوّع المواضيع بين القصص والحقائق
+  والغموض اللطيف والتاريخ والعلوم.
+- اجعل المحتوى مناسباً للعائلات.
+- تجنب العنف والمشاهد المخيفة.
+- ابدأ بجملة تشد الانتباه.
+- اجعل النهاية مفاجئة أو مفيدة.
+- مدة الفيديو حوالي 60 ثانية.
+- استعمل العربية الواضحة.
+- اجعل كل مشهد قابلاً للبحث عنه كفيديو
+  واقعي أو سينمائي في Pixabay.
+- لا تكتب أسماء علامات تجارية أو شخصيات
+  محمية بحقوق النشر.
 
 أعد JSON فقط بهذا الشكل:
 
@@ -152,24 +158,25 @@ def generate_story():
 "description": "وصف الفيديو",
 "hashtags": [
 "#Shorts",
-"#قصص_أطفال",
-"#قصص_قصيرة"
+"#قصص_قصيرة",
+"#معلومات"
 ],
 "tags": [
-"قصص أطفال",
 "قصص قصيرة",
-"حكايات"
+"معلومات",
+"Shorts"
 ],
 "scenes": [
-"beautiful cartoon village",
-"cute cartoon character",
-"magical forest",
-"colorful cartoon house",
-"happy cartoon ending"
+"cinematic village aerial view",
+"person walking in forest",
+"beautiful mountain landscape",
+"old house cinematic video",
+"sunset cinematic landscape"
 ]
 }}
 
-اجعل scenes خمس عبارات بحث بالإنجليزية.
+اجعل scenes خمس عبارات بحث بالإنجليزية
+تصف مشاهد متحركة مناسبة للقصة.
 """
 
     url = (
@@ -224,7 +231,6 @@ def generate_story():
             if error.code not in (
                 429, 500, 502, 503, 504
             ) or attempt == 3:
-
                 raise
 
             time.sleep(10 * (attempt + 1))
@@ -242,14 +248,9 @@ def generate_story():
 
     story = json.loads(raw_text)
 
-    required = [
-        "title", "story", "scenes"
-    ]
-
-    for key in required:
+    for key in ["title", "story", "scenes"]:
 
         if key not in story:
-
             raise ValueError(
                 f"Missing story field: {key}"
             )
@@ -261,12 +262,12 @@ def generate_story():
 
     story.setdefault(
         "hashtags",
-        ["#Shorts", "#قصص_أطفال"]
+        ["#Shorts", "#قصص_قصيرة"]
     )
 
     story.setdefault(
         "tags",
-        ["قصص أطفال", "قصص قصيرة"]
+        ["قصص قصيرة", "معلومات"]
     )
 
     os.makedirs("stories", exist_ok=True)
@@ -290,93 +291,127 @@ def generate_story():
 
 
 # =====================================
-# 3. DOWNLOAD IMAGES
+# 3. SEARCH AND DOWNLOAD PIXABAY VIDEOS
 # =====================================
 
-def download_image(query, number):
+def download_video(query, number):
 
-    url = "https://commons.wikimedia.org/w/api.php"
+    if not PIXABAY_API_KEY:
+        raise ValueError(
+            "PIXABAY_API_KEY is missing."
+        )
 
-    params = {
-        "action": "query",
-        "generator": "search",
-        "gsrsearch": query,
-        "gsrnamespace": 6,
-        "gsrlimit": 5,
-        "prop": "imageinfo",
-        "iiprop": "url",
-        "iiurlwidth": 1200,
-        "format": "json"
-    }
+    os.makedirs("videos", exist_ok=True)
 
-    headers = {
-        "User-Agent": "DailyStoriesBot/1.0"
-    }
+    cache_file = "pixabay_cache.json"
 
     try:
 
+        with open(
+            cache_file,
+            "r",
+            encoding="utf-8"
+        ) as f:
+
+            cache = json.load(f)
+
+    except (FileNotFoundError, json.JSONDecodeError):
+
+        cache = {}
+
+    cache_key = str(query).lower().strip()
+
+    cached = cache.get(cache_key)
+
+    if (
+        cached
+        and time.time() - cached.get("time", 0) < 86400
+    ):
+
+        hits = cached.get("hits", [])
+
+        print("Using cached Pixabay results.")
+
+    else:
+
+        print("Searching Pixabay:", query)
+
         response = requests.get(
-            url,
-            params=params,
-            headers=headers,
+            "https://pixabay.com/api/videos/",
+            params={
+                "key": PIXABAY_API_KEY,
+                "q": query,
+                "video_type": "all",
+                "safesearch": "true",
+                "min_height": 720,
+                "per_page": 5,
+                "order": "popular"
+            },
             timeout=30
         )
 
         response.raise_for_status()
 
-        pages = response.json().get(
-            "query", {}
-        ).get("pages", {})
+        hits = response.json().get("hits", [])
 
-        for page in pages.values():
+        cache[cache_key] = {
+            "time": time.time(),
+            "hits": hits
+        }
 
-            info = page.get(
-                "imageinfo", [{}]
-            )[0]
+        with open(
+            cache_file,
+            "w",
+            encoding="utf-8"
+        ) as f:
 
-            image_url = (
-                info.get("thumburl") or
-                info.get("url")
+            json.dump(
+                cache,
+                f,
+                ensure_ascii=False
             )
 
-            if image_url:
+    if not hits:
 
-                image = requests.get(
-                    image_url,
-                    headers=headers,
-                    timeout=30
-                )
+        raise RuntimeError(
+            f"No Pixabay video found for: {query}"
+        )
 
-                image.raise_for_status()
+    video_url = None
 
-                path = f"image_{number}.jpg"
+    for hit in hits:
 
-                with open(path, "wb") as f:
+        videos = hit.get("videos", {})
 
-                    f.write(image.content)
+        video_url = (
+            videos.get("medium", {}).get("url")
+            or videos.get("small", {}).get("url")
+            or videos.get("tiny", {}).get("url")
+        )
 
-                return path
+        if video_url:
+            break
 
-    except Exception as error:
+    if not video_url:
 
-        print("Image search error:", error)
+        raise RuntimeError(
+            "Pixabay returned no usable video URL."
+        )
 
-    fallback = (
-        f"https://picsum.photos/1080/1920?random={number}"
+    path = f"videos/scene_{number}.mp4"
+
+    print("Downloading video scene", number)
+
+    video_response = requests.get(
+        video_url,
+        timeout=90
     )
 
-    image = requests.get(
-        fallback,
-        timeout=30
-    )
-
-    image.raise_for_status()
-
-    path = f"image_{number}.jpg"
+    video_response.raise_for_status()
 
     with open(path, "wb") as f:
 
-        f.write(image.content)
+        f.write(video_response.content)
 
     return path
 
@@ -416,12 +451,15 @@ def make_video(story):
     if not isinstance(scenes, list) or not scenes:
 
         scenes = [
-            "colorful cartoon village"
+            "cinematic nature landscape"
         ] * 5
 
     clips = []
+    source_clips = []
 
     scene_duration = duration / len(scenes)
+
+    video = None
 
     try:
 
@@ -431,14 +469,30 @@ def make_video(story):
                 f"Preparing scene {i + 1}/{len(scenes)}"
             )
 
-            path = download_image(
+            path = download_video(
                 str(scene),
                 i + 1
             )
 
-            clip = ImageClip(path).set_duration(
-                scene_duration
-            )
+            source = VideoFileClip(path)
+
+            source_clips.append(source)
+
+            if source.duration < scene_duration:
+
+                clip = source.fx(
+                    vfx.loop,
+                    duration=scene_duration
+                )
+
+            else:
+
+                clip = source.subclip(
+                    0,
+                    scene_duration
+                )
+
+            clip = clip.set_audio(None)
 
             scale = max(
                 1080 / clip.w,
@@ -452,6 +506,10 @@ def make_video(story):
                 y_center=clip.h / 2,
                 width=1080,
                 height=1920
+            )
+
+            clip = clip.set_duration(
+                scene_duration
             )
 
             clips.append(clip)
@@ -471,17 +529,32 @@ def make_video(story):
             preset="ultrafast"
         )
 
-        video.close()
+        print("MOVING VIDEO CREATED SUCCESSFULLY!")
 
     finally:
 
-        audio.close()
+        if video is not None:
+
+            try:
+                video.close()
+            except Exception:
+                pass
 
         for clip in clips:
 
-            clip.close()
+            try:
+                clip.close()
+            except Exception:
+                pass
 
-    print("VIDEO CREATED SUCCESSFULLY!")
+        for source in source_clips:
+
+            try:
+                source.close()
+            except Exception:
+                pass
+
+        audio.close()
 
 
 # =====================================
@@ -552,18 +625,19 @@ def upload_to_youtube(story):
 
     hashtags = story.get(
         "hashtags",
-        ["#Shorts", "#قصص_أطفال"]
+        ["#Shorts", "#قصص_قصيرة"]
     )
 
     description = (
         story.get("description", story["story"])
         + "\n\n"
         + " ".join(hashtags)
+        + "\n\nVideo clips: Pixabay"
     )
 
     tags = story.get(
         "tags",
-        ["قصص أطفال", "قصص قصيرة"]
+        ["قصص قصيرة", "معلومات"]
     )
 
     tags = list(dict.fromkeys(
@@ -657,6 +731,12 @@ if __name__ == "__main__":
 
         raise ValueError(
             "GEMINI_API_KEY is missing"
+        )
+
+    if not PIXABAY_API_KEY:
+
+        raise ValueError(
+            "PIXABAY_API_KEY is missing"
         )
 
     story = generate_story()

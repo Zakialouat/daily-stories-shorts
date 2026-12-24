@@ -1,25 +1,25 @@
 {
   "kind": "youtube#video",
-  "etag": "Mh4LIfXzsp_YqUBHGtI3ii1L7-M",
-  "id": "Z0h8eofKI3M",
+  "etag": "Js102ELdzC-hkmVpapKa6rn0Aqk",
+  "id": "ew_tezXxYTo",
   "snippet": {
-    "publishedAt": "2026-12-24T12:10:47Z",
+    "publishedAt": "2026-12-24T12:27:12Z",
     "channelId": "UCIfMmjKN9ThsezC4oRbD8dg",
-    "title": "السر المدهش وراء تواصل الأشجار مع بعضها",
-    "description": "اكتشف كيف تتواصل الأشجار مع بعضها تحت الأرض عبر شبكة مذهلة تشبه الإنترنت في فيديو قصير يبرز أسرار الطبيعة.\n\n#Shorts #معلومات #طبيعة #عجائب_العالم #حقائق\n\nVideo clips: Pixabay",
+    "title": "السر ديال الكنز",
+    "description": "قصة طريفة بين ياسين وسلمى وهما كيبحثو على كنز خفي في الكوزينة.\n\n#Shorts #قصص_كرتونية #الدارجة_المغربية",
     "thumbnails": {
       "default": {
-        "url": "https://i9.ytimg.com/vi/Z0h8eofKI3M/default.jpg?sqp=CJiXtNkG&rs=AOn4CLCtLMecLErR8IPYoD3VixMLXpNZOg",
+        "url": "https://i9.ytimg.com/vi/ew_tezXxYTo/default.jpg?sqp=CJyetNkG&rs=AOn4CLBp8GNGvjN7ykgX--jjwiVhz0bp1Q",
         "width": 120,
         "height": 90
       },
       "medium": {
-        "url": "https://i9.ytimg.com/vi/Z0h8eofKI3M/mqdefault.jpg?sqp=CJiXtNkG&rs=AOn4CLCPJ1k0MjVupdRVq5zMKOU7GqkwmA",
+        "url": "https://i9.ytimg.com/vi/ew_tezXxYTo/mqdefault.jpg?sqp=CJyetNkG&rs=AOn4CLDXde9KkWy4OejsEMiqhuWlpU8LZw",
         "width": 320,
         "height": 180
       },
       "high": {
-        "url": "https://i9.ytimg.com/vi/Z0h8eofKI3M/hqdefault.jpg?sqp=CJiXtNkG&rs=AOn4CLBAuwISZ__LyN_DsZs3sUbwvl_UCg",
+        "url": "https://i9.ytimg.com/vi/ew_tezXxYTo/hqdefault.jpg?sqp=CJyetNkG&rs=AOn4CLATvQ7w8XU7s8LKiw-APBIJ2YGf8g",
         "width": 480,
         "height": 360
       }
@@ -27,16 +27,15 @@
     "channelTitle": "شباب المستقبل",
     "tags": [
       "Shorts",
-      "أسرار الطبيعة",
-      "حقائق علمية",
-      "غابات",
-      "معلومات مدهشة"
+      "الدارجة المغربية",
+      "العائلة",
+      "قصص كرتونية"
     ],
     "categoryId": "24",
     "liveBroadcastContent": "none",
     "localized": {
-      "title": "السر المدهش وراء تواصل الأشجار مع بعضها",
-      "description": "اكتشف كيف تتواصل الأشجار مع بعضها تحت الأرض عبر شبكة مذهلة تشبه الإنترنت في فيديو قصير يبرز أسرار الطبيعة.\n\n#Shorts #معلومات #طبيعة #عجائب_العالم #حقائق\n\nVideo clips: Pixabay"
+      "title": "السر ديال الكنز",
+      "description": "قصة طريفة بين ياسين وسلمى وهما كيبحثو على كنز خفي في الكوزينة.\n\n#Shorts #قصص_كرتونية #الدارجة_المغربية"
     }
   },
   "status": {

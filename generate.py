@@ -18,12 +18,17 @@ from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 from google.oauth2.credentials import Credentials
 from google.auth.transport.requests import Request
+from google.auth.exceptions import RefreshError
+from googleapiclient.errors import HttpError
+
 
 API_KEY = os.environ.get("GEMINI_API_KEY")
 MODEL = "gemini-3.5-flash-lite"
 VOICE = "ar-MA-MounaNeural"
 
-SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
+SCOPES = [
+    "https://www.googleapis.com/auth/youtube.upload"
+]
 
 
 def generate_story():
@@ -52,28 +57,39 @@ def generate_story():
 
     data = {
         "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {"responseMimeType": "application/json"}
+        "generationConfig": {
+            "responseMimeType": "application/json"
+        }
     }
-
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(data).encode("utf-8"),
-        headers={
-            "Content-Type": "application/json",
-            "x-goog-api-key": API_KEY
-        },
-        method="POST"
-    )
 
     for attempt in range(4):
         try:
-            with urllib.request.urlopen(req, timeout=90) as response:
-                result = json.loads(response.read().decode("utf-8"))
+            req = urllib.request.Request(
+                url,
+                data=json.dumps(data).encode("utf-8"),
+                headers={
+                    "Content-Type": "application/json",
+                    "x-goog-api-key": API_KEY
+                },
+                method="POST"
+            )
+
+            with urllib.request.urlopen(
+                req, timeout=90
+            ) as response:
+                result = json.loads(
+                    response.read().decode("utf-8")
+                )
             break
+
         except urllib.error.HTTPError as error:
             print("Gemini error:", error.code)
-            if error.code not in (429, 500, 502, 503, 504) or attempt == 3:
+
+            if error.code not in (
+                429, 500, 502, 503, 504
+            ) or attempt == 3:
                 raise
+
             time.sleep(10 * (attempt + 1))
 
     story = json.loads(
@@ -82,7 +98,9 @@ def generate_story():
 
     os.makedirs("stories", exist_ok=True)
 
-    with open("stories/latest.json", "w", encoding="utf-8") as f:
+    with open(
+        "stories/latest.json", "w", encoding="utf-8"
+    ) as f:
         json.dump(story, f, ensure_ascii=False, indent=2)
 
     print("Story:", story["title"])
@@ -104,39 +122,56 @@ def download_image(query, number):
         "format": "json"
     }
 
-    headers = {"User-Agent": "DailyStoriesBot/1.0"}
+    headers = {
+        "User-Agent": "DailyStoriesBot/1.0"
+    }
 
     try:
         response = requests.get(
-            url, params=params, headers=headers, timeout=30
+            url,
+            params=params,
+            headers=headers,
+            timeout=30
         )
         response.raise_for_status()
 
-        pages = response.json().get("query", {}).get("pages", {})
+        pages = response.json().get(
+            "query", {}
+        ).get("pages", {})
 
         for page in pages.values():
             info = page.get("imageinfo", [{}])[0]
-            image_url = info.get("thumburl") or info.get("url")
+            image_url = (
+                info.get("thumburl") or info.get("url")
+            )
 
             if image_url:
                 image = requests.get(
-                    image_url, headers=headers, timeout=30
+                    image_url,
+                    headers=headers,
+                    timeout=30
                 )
                 image.raise_for_status()
 
                 path = f"image_{number}.jpg"
+
                 with open(path, "wb") as f:
                     f.write(image.content)
+
                 return path
 
     except Exception as error:
         print("Image search error:", error)
 
-    fallback = f"https://picsum.photos/1080/1920?random={number}"
+    fallback = (
+        f"https://picsum.photos/1080/1920?random={number}"
+    )
+
     image = requests.get(fallback, timeout=30)
     image.raise_for_status()
 
     path = f"image_{number}.jpg"
+
     with open(path, "wb") as f:
         f.write(image.content)
 
@@ -150,12 +185,14 @@ async def make_voice(text):
 
 def make_video(story):
     print("Creating Arabic voice...")
+
     asyncio.run(make_voice(story["story"]))
 
     audio = AudioFileClip("voice.mp3")
     duration = audio.duration
 
     scenes = story.get("scenes", [])
+
     if not isinstance(scenes, list) or not scenes:
         scenes = ["mysterious dark forest"] * 5
 
@@ -163,12 +200,21 @@ def make_video(story):
     scene_duration = duration / len(scenes)
 
     for i, scene in enumerate(scenes):
-        print(f"Preparing scene {i + 1}/{len(scenes)}")
+        print(
+            f"Preparing scene {i + 1}/{len(scenes)}"
+        )
 
         path = download_image(str(scene), i + 1)
-        clip = ImageClip(path).set_duration(scene_duration)
 
-        scale = max(1080 / clip.w, 1920 / clip.h)
+        clip = ImageClip(path).set_duration(
+            scene_duration
+        )
+
+        scale = max(
+            1080 / clip.w,
+            1920 / clip.h
+        )
+
         clip = clip.resize(scale)
 
         clip = clip.crop(
@@ -191,7 +237,11 @@ def make_video(story):
 
         clips.append(clip)
 
-    video = concatenate_videoclips(clips, method="compose")
+    video = concatenate_videoclips(
+        clips,
+        method="compose"
+    )
+
     video = video.set_audio(audio)
 
     video.write_videofile(
@@ -212,12 +262,32 @@ def make_video(story):
 
 
 def upload_to_youtube(story):
-    client_id = os.environ.get("YOUTUBE_CLIENT_ID")
-    client_secret = os.environ.get("YOUTUBE_CLIENT_SECRET")
-    refresh_token = os.environ.get("YOUTUBE_REFRESH_TOKEN")
+    client_id = os.environ.get(
+        "YOUTUBE_CLIENT_ID"
+    )
 
-    if not all([client_id, client_secret, refresh_token]):
-        raise ValueError("YouTube OAuth secrets are missing")
+    client_secret = os.environ.get(
+        "YOUTUBE_CLIENT_SECRET"
+    )
+
+    refresh_token = os.environ.get(
+        "YOUTUBE_REFRESH_TOKEN"
+    )
+
+    if not all([
+        client_id,
+        client_secret,
+        refresh_token
+    ]):
+        raise ValueError(
+            "YouTube OAuth secrets are missing. "
+            "Check GitHub Actions Secrets."
+        )
+
+    if not os.path.exists("video.mp4"):
+        raise FileNotFoundError(
+            "video.mp4 was not found"
+        )
 
     credentials = Credentials(
         token=None,
@@ -228,10 +298,26 @@ def upload_to_youtube(story):
         scopes=SCOPES
     )
 
-    credentials.refresh(Request())
+    try:
+        print("Refreshing YouTube credentials...")
+
+        credentials.refresh(Request())
+
+        print("OAuth authentication successful!")
+
+    except RefreshError as error:
+        raise RuntimeError(
+            "YouTube OAuth failed. "
+            "The refresh token may be expired, revoked, "
+            "or linked to different OAuth credentials. "
+            "Generate a new refresh token using the same "
+            "Client ID and Client Secret."
+        ) from error
 
     youtube = build(
-        "youtube", "v3", credentials=credentials
+        "youtube",
+        "v3",
+        credentials=credentials
     )
 
     title = story["title"][:95]
@@ -240,10 +326,14 @@ def upload_to_youtube(story):
         "snippet": {
             "title": title,
             "description": (
-                story["story"] +
-                "\n\n#قصص #غموض #Shorts"
+                story["story"]
+                + "\n\n#قصص #غموض #Shorts"
             ),
-            "tags": ["قصص", "غموض", "Shorts"],
+            "tags": [
+                "قصص",
+                "غموض",
+                "Shorts"
+            ],
             "categoryId": "22"
         },
         "status": {
@@ -258,23 +348,34 @@ def upload_to_youtube(story):
         resumable=True
     )
 
-    request = youtube.videos().insert(
+    upload_request = youtube.videos().insert(
         part="snippet,status",
         body=body,
         media_body=media
     )
 
-    response = request.execute()
+    try:
+        response = upload_request.execute(
+            num_retries=3
+        )
 
-    print("YOUTUBE UPLOAD SUCCESS!")
-    print("Video ID:", response["id"])
+        print("YOUTUBE UPLOAD SUCCESS!")
+        print("Video ID:", response["id"])
+
+    except HttpError as error:
+        print("YouTube API upload error:", error)
+        raise
 
 
 if __name__ == "__main__":
+
     if not API_KEY:
-        raise ValueError("GEMINI_API_KEY is missing")
+        raise ValueError(
+            "GEMINI_API_KEY is missing"
+        )
 
     story = generate_story()
+
     make_video(story)
 
     upload_to_youtube(story)

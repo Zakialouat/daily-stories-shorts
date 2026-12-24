@@ -1,0 +1,50 @@
+{
+  "kind": "youtube#video",
+  "etag": "DJr_Qo7nGviBVrUnn8LZ8qq3aVE",
+  "id": "fAK5sEhendg",
+  "snippet": {
+    "publishedAt": "2026-12-24T11:29:32Z",
+    "channelId": "UCIfMmjKN9ThsezC4oRbD8dg",
+    "title": "الشجرة التي تضحك كل صباح",
+    "description": "قصة قصيرة ولطيفة تناسب الأطفال والعائلات عن سر الشجرة الضاحكة في القرية الهادئة وكيف بدأت يوم زيد بمفاجأة سارة.\n\n#Shorts #قصص_أطفال #قصص_قصيرة #حكايات_لطيفة",
+    "thumbnails": {
+      "default": {
+        "url": "https://i9.ytimg.com/vi/fAK5sEhendg/default.jpg?sqp=CIyCtNkG&rs=AOn4CLB6NpsNdCteTKBq30rZQEmp3J2Pfg",
+        "width": 120,
+        "height": 90
+      },
+      "medium": {
+        "url": "https://i9.ytimg.com/vi/fAK5sEhendg/mqdefault.jpg?sqp=CIyCtNkG&rs=AOn4CLApZ8uwfYSBnUZ2ZJLP7RxwBHTVJg",
+        "width": 320,
+        "height": 180
+      },
+      "high": {
+        "url": "https://i9.ytimg.com/vi/fAK5sEhendg/hqdefault.jpg?sqp=CIyCtNkG&rs=AOn4CLBGreUnHJ4akFlHTDdPyTKwZbdW5g",
+        "width": 480,
+        "height": 360
+      }
+    },
+    "channelTitle": "شباب المستقبل",
+    "tags": [
+      "Shorts",
+      "حكايات لطيفة",
+      "قصص أطفال",
+      "قصص قبل النوم",
+      "قصص قصيرة"
+    ],
+    "categoryId": "24",
+    "liveBroadcastContent": "none",
+    "localized": {
+      "title": "الشجرة التي تضحك كل صباح",
+      "description": "قصة قصيرة ولطيفة تناسب الأطفال والعائلات عن سر الشجرة الضاحكة في القرية الهادئة وكيف بدأت يوم زيد بمفاجأة سارة.\n\n#Shorts #قصص_أطفال #قصص_قصيرة #حكايات_لطيفة"
+    }
+  },
+  "status": {
+    "uploadStatus": "uploaded",
+    "privacyStatus": "private",
+    "license": "youtube",
+    "embeddable": true,
+    "publicStatsViewable": true,
+    "selfDeclaredMadeForKids": true
+  }
+}

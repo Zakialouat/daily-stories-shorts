@@ -1,0 +1,20 @@
+
+name: Daily Stories Automation
+
+on:
+  schedule:
+    - cron: "0 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Start automation
+        run: |
+          echo "Daily Stories System Started"
+          echo "Preparing Arabic story..."
+          date -u

@@ -1,25 +1,25 @@
 {
   "kind": "youtube#video",
-  "etag": "dZ01a-QO5lADNtazV14xyjmN67E",
-  "id": "g3i20mhHrv0",
+  "etag": "YrdIJOouYwhpA5Su2hxDUrbagY0",
+  "id": "s5nssTfnDTo",
   "snippet": {
-    "publishedAt": "2026-12-24T13:38:38Z",
+    "publishedAt": "2026-12-24T13:52:51Z",
     "channelId": "UCIfMmjKN9ThsezC4oRbD8dg",
-    "title": "فين مشات الكيكة؟",
-    "description": "ياسين كيقلب على الكيكة ديالو وسلمى كتنكر حتى خرجات فيها\n\n#Shorts #قصص_مغربية #سكيتش_مغربي",
+    "title": "التلفازة اللي كتشعل بوحدها",
+    "description": "قصة قصيرة مشوقة عن تلفازة كتشعل راسها كل ليلة فقت متأخر\n\n#Shorts #قصص_مغربية #الغموض",
     "thumbnails": {
       "default": {
-        "url": "https://i9.ytimg.com/vi/g3i20mhHrv0/default.jpg?sqp=CIS_tNkG&rs=AOn4CLCH6IHbk5P2x70awqC4ciuO0wPT5A",
+        "url": "https://i9.ytimg.com/vi/s5nssTfnDTo/default.jpg?sqp=CIjGtNkG&rs=AOn4CLCq2n8dY2nMEyaycCFNB2kCNFAnsA",
         "width": 120,
         "height": 90
       },
       "medium": {
-        "url": "https://i9.ytimg.com/vi/g3i20mhHrv0/mqdefault.jpg?sqp=CIS_tNkG&rs=AOn4CLBwd1hZW5tAEmzymWXOp_-UjYklDg",
+        "url": "https://i9.ytimg.com/vi/s5nssTfnDTo/mqdefault.jpg?sqp=CIjGtNkG&rs=AOn4CLCWUVyacrqI7OVcOVjN0ow4NUyrDg",
         "width": 320,
         "height": 180
       },
       "high": {
-        "url": "https://i9.ytimg.com/vi/g3i20mhHrv0/hqdefault.jpg?sqp=CIS_tNkG&rs=AOn4CLDRpevw94tAL1xNzBifkSs1Yloz2w",
+        "url": "https://i9.ytimg.com/vi/s5nssTfnDTo/hqdefault.jpg?sqp=CIjGtNkG&rs=AOn4CLBhNMH_ie3glcw43xLkmV8isEClbQ",
         "width": 480,
         "height": 360
       }
@@ -28,15 +28,15 @@
     "tags": [
       "Shorts",
       "الدارجة المغربية",
-      "سكيتش كوميدي",
-      "قصص مغربية",
-      "ياسين وسلمى"
+      "تشويق",
+      "قصص قصيرة",
+      "قصص مغربية"
     ],
     "categoryId": "24",
     "liveBroadcastContent": "none",
     "localized": {
-      "title": "فين مشات الكيكة؟",
-      "description": "ياسين كيقلب على الكيكة ديالو وسلمى كتنكر حتى خرجات فيها\n\n#Shorts #قصص_مغربية #سكيتش_مغربي"
+      "title": "التلفازة اللي كتشعل بوحدها",
+      "description": "قصة قصيرة مشوقة عن تلفازة كتشعل راسها كل ليلة فقت متأخر\n\n#Shorts #قصص_مغربية #الغموض"
     }
   },
   "status": {

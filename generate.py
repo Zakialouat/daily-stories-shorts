@@ -3,14 +3,13 @@ import os
 import json
 import time
 import asyncio
-import urllib.request
 from datetime import datetime, timedelta, timezone
 
 import requests
 import edge_tts
 import numpy as np
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont, features
 
 from moviepy.editor import (
     AudioFileClip,
@@ -30,10 +29,12 @@ from googleapiclient.errors import HttpError
 API_KEY = os.environ.get("GEMINI_API_KEY")
 YOUTUBE_API_KEY = os.environ.get("YOUTUBE_API_KEY")
 
-MODEL = "gemini-3.5-flash-lite"
+# Better model first; the old one is the fallback
+MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
 
-VOICE_A = "ar-MA-MounaNeural"
-VOICE_B = "ar-MA-JamalNeural"
+# A = Yassine (male voice), B = Salma (female voice)
+VOICE_A = "ar-MA-JamalNeural"
+VOICE_B = "ar-MA-MounaNeural"
 
 SCOPES = [
     "https://www.googleapis.com/auth/youtube.upload"
@@ -98,140 +99,145 @@ def search_youtube_trends():
 # 2. GENERATE MOROCCAN STORY
 # =====================================
 
-def generate_story():
+PLACES = ["kitchen", "room", "street", "garden", "school"]
 
-    trends = search_youtube_trends()
+STYLE = """
+قواعد الدارجة:
+- الدارجة المغربية ديال الدار والزنقة، بحال جوج خوت كيهضرو. ماشي ترجمة من الفصحى.
+- جمل قصيرة (من 3 حتى 9 كلمات).
+- النفي: "ما...ش" (ما لقيتش، ما بغيتش). المستقبل: "غادي" أو "غا". المضارع: "كـ" (كنقلب، كتضحك).
+- استعمل: شنو، فين، علاش، كيفاش، واش، دابا، بزاف، شوية، عافاك، ياك، زعما، ناري، صافي.
+- ممنوع: لقد، سوف، لماذا، ماذا، الذي، التي، هكذا، جداً، "لي" بمعنى "ليا" فغير بلاصتها، وكلمات مصرية أو شامية.
+- ما تحشرش التعابير، وما تخترعش كلمات.
 
-    prompt = f"""
-أنت كاتب قصص كرتونية محترف للأطفال والعائلات.
-
-اكتب قصة أصلية كاملة بالدارجة المغربية الطبيعية.
-
-مواضيع الفيديوهات الرائجة للاستلهام فقط:
-{json.dumps(trends, ensure_ascii=False)}
-
-الشروط:
-- القصة بالدارجة المغربية فقط.
-- قصة واحدة مترابطة من البداية للنهاية.
-- شخصيتان فقط: A و B.
-- الشخصيات هما ياسين وسلمى.
-- حوار طبيعي وممتع بين الشخصيتين.
-- كل شخصية تتكلم بنفسها، لا تستعمل راوياً.
-- لا تستعمل العربية الفصحى.
-- بداية مشوقة ونهاية جميلة أو مفاجئة.
-- القصة مناسبة للعائلات.
-- بدون عنف أو رعب.
-- من 8 إلى 12 جملة حوارية.
-- كل جملة قصيرة وسهلة النطق.
-- المشاهد تكون متتابعة وتكمل بعضها.
-
-أعد JSON فقط بهذا الشكل:
-
-{{
-"title": "عنوان القصة بالدارجة",
-"description": "وصف قصير",
-"hashtags": ["#Shorts", "#قصص_كرتونية"],
-"tags": ["قصص كرتونية", "الدارجة المغربية"],
-"scenes": [
-{{
-"background": "وصف المكان",
-"dialogue": [
-{{"speaker": "A", "text": "الجملة بالدارجة"}},
-{{"speaker": "B", "text": "الجواب بالدارجة"}}
-]
-}}
-]
-}}
-
-يجب أن تحتوي القصة على 4 إلى 6 مشاهد.
-كل مشهد يحتوي على جملتين أو أكثر.
-استعمل A و B فقط كأسماء للمتحدثين.
+مثال على المستوى المطلوب (ما تنسخوش):
+A: سلمى، فين مشات الخبزة؟
+B: أنا؟ ما شفت والو.
+A: وهاد الفتات فحوايجك؟
+B: هادا... هادا غير ديال البارح.
+A: البارح ما شريناش الخبز!
+B: صافي، خليت ليك الطرف الصغير.
 """
 
-    url = (
-        "https://generativelanguage.googleapis.com/"
-        f"v1beta/models/{MODEL}:generateContent"
-    )
+
+def ask_gemini(prompt, temperature):
 
     data = {
-        "contents": [{
-            "parts": [{"text": prompt}]
-        }],
+        "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
             "responseMimeType": "application/json",
-            "temperature": 0.9
+            "temperature": temperature
         }
     }
 
-    result = None
+    last_error = None
 
-    for attempt in range(4):
+    for model in MODELS:
 
-        try:
-            req = urllib.request.Request(
-                url,
-                data=json.dumps(data).encode("utf-8"),
-                headers={
-                    "Content-Type": "application/json",
-                    "x-goog-api-key": API_KEY
-                },
-                method="POST"
-            )
+        url = (
+            "https://generativelanguage.googleapis.com/"
+            f"v1beta/models/{model}:generateContent"
+        )
 
-            with urllib.request.urlopen(
-                req, timeout=90
-            ) as response:
-                result = json.loads(
-                    response.read().decode("utf-8")
+        for attempt in range(3):
+
+            try:
+                response = requests.post(
+                    url,
+                    json=data,
+                    headers={"x-goog-api-key": API_KEY},
+                    timeout=120
                 )
+                response.raise_for_status()
 
-            break
+                parts = response.json()["candidates"][0]["content"]["parts"]
 
-        except Exception as error:
+                story = json.loads("".join(
+                    p.get("text", "") for p in parts if not p.get("thought")
+                ))
 
-            print("Gemini error:", error)
+                validate_story(story)
 
-            if attempt == 3:
-                raise
+                return story
 
-            time.sleep(10 * (attempt + 1))
+            except Exception as error:
+                last_error = error
+                print("Gemini error:", model, error)
+                time.sleep(10 * (attempt + 1))
 
-    raw = (
-        result["candidates"][0]
-        ["content"]["parts"][0]["text"]
-    )
+    raise RuntimeError("Gemini failed with all models.") from last_error
 
-    story = json.loads(raw)
 
-    if not story.get("scenes"):
-        raise ValueError("No scenes generated.")
+def validate_story(story):
+
+    if not story.get("title") or not story.get("scenes"):
+        raise ValueError("Incomplete story.")
 
     for scene in story["scenes"]:
 
-        if not isinstance(scene.get("dialogue"), list):
+        if scene.get("place") not in PLACES:
+            scene["place"] = "room"
+
+        if not isinstance(scene.get("dialogue"), list) or not scene["dialogue"]:
             raise ValueError("Invalid dialogue.")
 
         for line in scene["dialogue"]:
 
             if line.get("speaker") not in ["A", "B"]:
-                line["speaker"] = "A"
+                raise ValueError("Unknown speaker.")
 
             if not line.get("text"):
                 raise ValueError("Empty dialogue.")
 
+
+def generate_story():
+
+    trends = search_youtube_trends()
+
+    prompt = f"""
+أنت كاتب مغربي كتكتب سكيتشات قصيرة ومضحكة للعائلة.
+
+الشخصيات: ياسين (A، ولد) وسلمى (B، ختو). بلا راوي.
+{STYLE}
+القصة:
+- فكرة وحدة بسيطة من الحياة اليومية، فيها مشكل واضح من أول جملة.
+- كل جملة جواب منطقي على اللي قبلها.
+- النهاية مفاجأة مضحكة مرتبطة بالبداية.
+- من 8 حتى 12 جملة، موزعين على 3 حتى 5 مشاهد.
+- بلا عنف ولا رعب.
+
+عناوين رائجة (غير للاستلهام): {json.dumps(trends, ensure_ascii=False)}
+
+رجع JSON فقط:
+{{
+  "title": "...",
+  "description": "...",
+  "hashtags": ["#Shorts", "#قصص_مغربية"],
+  "tags": ["قصص مغربية", "الدارجة المغربية"],
+  "scenes": [
+    {{"place": "kitchen", "dialogue": [{{"speaker": "A", "text": "..."}}]}}
+  ]
+}}
+place خاصها تكون وحدة من: {", ".join(PLACES)}
+"""
+
+    draft = ask_gemini(prompt, 0.8)
+
+    review = f"""
+أنت مدقق مغربي صارم. راجع هاد السيناريو جملة بجملة.
+بدل أي جملة ما يقولهاش مغربي فالهضرة العادية، وصلح المنطق والنكتة إلا كانت باردة.
+{STYLE}
+حافظ على نفس شكل JSON وقيم speaker و place. رجع JSON فقط.
+
+{json.dumps(draft, ensure_ascii=False)}
+"""
+
+    story = ask_gemini(review, 0.3)
+
     os.makedirs("stories", exist_ok=True)
 
-    with open(
-        "stories/latest.json",
-        "w",
-        encoding="utf-8"
-    ) as file:
-        json.dump(
-            story,
-            file,
-            ensure_ascii=False,
-            indent=2
-        )
+    with open("stories/latest.json", "w", encoding="utf-8") as file:
+        json.dump(story, file, ensure_ascii=False, indent=2)
 
     print("Story created:", story["title"])
 
@@ -239,227 +245,232 @@ def generate_story():
 
 
 # =====================================
-# 3. DRAW CARTOON BACKGROUND
+# 3. DRAW BACKGROUNDS
 # =====================================
 
-def draw_background(draw, scene_number):
+def box(draw, xy, fill, radius=0):
+    draw.rounded_rectangle(xy, radius=radius, fill=fill,
+                           outline="#3A2E2A", width=4)
 
-    palettes = [
-        ("#87CEEB", "#65A94D"),
-        ("#F5D6A5", "#C58A50"),
-        ("#A7D8F0", "#5EAD82"),
-        ("#F7C8A5", "#D68B70"),
-        ("#B9C9F0", "#638E9E"),
-        ("#FFE0A8", "#83B77A")
-    ]
 
-    sky, ground = palettes[
-        scene_number % len(palettes)
-    ]
+def window(draw, x, y):
+    box(draw, (x, y, x + 180, y + 200), "#BDE6FA", 10)
+    draw.line((x + 90, y, x + 90, y + 200), fill="#3A2E2A", width=5)
+    draw.line((x, y + 100, x + 180, y + 100), fill="#3A2E2A", width=5)
 
-    draw.rectangle(
-        (0, 0, WIDTH, HEIGHT),
-        fill=sky
-    )
 
-    draw.rectangle(
-        (0, 850, WIDTH, HEIGHT),
-        fill=ground
-    )
+def draw_background(place):
 
-    # Sun
-    draw.ellipse(
-        (530, 90, 650, 210),
-        fill="#FFD54F"
-    )
+    walls = {"kitchen": "#FCE8C3", "room": "#E9D5EE", "school": "#D8EBD3",
+             "street": "#9ED8F5", "garden": "#AEE2F8"}
 
-    # Clouds
-    for x, y in [(100, 160), (340, 260)]:
+    image = Image.new("RGB", (WIDTH, HEIGHT), walls[place])
+    d = ImageDraw.Draw(image)
+    floor = 850
 
-        draw.ellipse(
-            (x, y, x + 100, y + 50),
-            fill="white"
-        )
+    base_color = image.getpixel((0, 0))
+    for y in range(floor):
+        light = 0.45 * (1 - y / floor)
+        d.line((0, y, WIDTH, y), fill=tuple(
+            int(c + (255 - c) * light) for c in base_color))
 
-        draw.ellipse(
-            (x + 35, y - 25, x + 125, y + 45),
-            fill="white"
-        )
+    if place in ["kitchen", "room", "school"]:
+        d.rectangle((0, floor, WIDTH, HEIGHT), fill="#C9996B")
+        for x in range(0, WIDTH, 90):
+            d.line((x, floor, x, HEIGHT), fill="#B38458", width=3)
 
-    # Simple buildings
-    draw.rectangle(
-        (0, 610, 150, 900),
-        fill="#E7B88A"
-    )
+    if place == "kitchen":
+        for x in range(0, 600, 150):
+            box(d, (x + 10, 200, x + 150, 370), "#B86F45", 8)
+        window(d, 270, 420)
+        box(d, (-10, 700, 730, 880), "#D88C57")
+        box(d, (-10, 680, 730, 710), "#F4F0E8")
+        box(d, (560, 610, 650, 680), "#C9CED3", 20)   # pot
+        box(d, (60, 630, 110, 680), "#E84A5F", 8)     # jar
 
-    draw.rectangle(
-        (570, 570, 720, 900),
-        fill="#D99D7A"
-    )
+    elif place == "room":
+        window(d, 270, 250)
+        box(d, (40, 620, 680, 860), "#B5485D", 40)    # sofa
+        box(d, (20, 740, 700, 900), "#C75A6E", 30)
+        box(d, (70, 270, 200, 420), "#F6C445", 6)     # picture
 
-    # Windows
-    for x in [25, 85, 595, 655]:
+    elif place == "school":
+        box(d, (100, 230, 620, 560), "#2F5D50", 8)    # blackboard
+        d.line((150, 320, 450, 320), fill="white", width=6)
+        d.line((150, 390, 370, 390), fill="white", width=6)
+        box(d, (40, 730, 680, 780), "#9B673F", 8)
 
-        draw.rectangle(
-            (x, 670, x + 35, 725),
-            fill="#8BC9E8"
-        )
+    elif place == "street":
+        d.rectangle((0, floor, WIDTH, HEIGHT), fill="#8E8E93")
+        for x, top, color in [(-20, 430, "#E7B88A"), (200, 520, "#F3D9A4"),
+                              (420, 380, "#D99D7A"), (620, 500, "#E9C2A6")]:
+            box(d, (x, top, x + 210, floor), color)
+            window(d, x + 15, top + 40)
 
-    # Trees
-    for x in [190, 540]:
+    else:  # garden
+        d.rectangle((0, 760, WIDTH, HEIGHT), fill="#72B857")
+        d.ellipse((540, 200, 660, 320), fill="#FFD54F")
+        for x in [20, 560]:
+            box(d, (x + 55, 620, x + 95, 830), "#80502C")
+            d.ellipse((x, 450, x + 150, 660), fill="#2E8B4E")
+        for x in range(60, WIDTH, 110):
+            d.ellipse((x, 1010, x + 26, 1036), fill="#FF7A9C")
 
-        draw.rectangle(
-            (x + 25, 760, x + 55, 920),
-            fill="#80502C"
-        )
-
-        draw.ellipse(
-            (x - 20, 680, x + 100, 810),
-            fill="#267C46"
-        )
+    return image
 
 
 # =====================================
-# 4. DRAW CARTOON CHARACTERS
+# 4. DRAW CHARACTERS
 # =====================================
 
-def draw_character(draw, x, y, character, speaking):
+def draw_character(draw, x, y, character, mouth_open, blink):
 
-    if character == "A":
+    boy = character == "A"
+    shirt = "#E84A5F" if boy else "#3478D4"
+    hair = "#39251F" if boy else "#241B18"
+    skin = "#E3A87C" if boy else "#D59770"
+    line = "#3A2E2A"
 
-        shirt = "#E84A5F"
-        hair = "#39251F"
-        skin = "#D99A70"
+    # Legs and shoes
+    for side in [-45, 45]:
+        box(draw, (x + side - 25, y + 440, x + side + 25, y + 590), "#35435E", 10)
+        box(draw, (x + side - 35, y + 570, x + side + 35, y + 610), "#2A2220", 18)
 
+    # Arms
+    for side in [-1, 1]:
+        draw.line((x + side * 70, y + 220, x + side * 125, y + 380),
+                  fill=shirt, width=40)
+        draw.ellipse((x + side * 125 - 24, y + 360,
+                      x + side * 125 + 24, y + 408), fill=skin)
+
+    box(draw, (x - 85, y + 180, x + 85, y + 470), shirt, 45)
+
+    # Long hair behind the girl's head
+    if not boy:
+        draw.ellipse((x - 118, y - 65, x + 118, y + 130), fill=hair)
+        for side in [-105, 105]:  # pigtails
+            draw.ellipse((x + side - 32, y + 80, x + side + 32, y + 215),
+                         fill=hair)
+
+    draw.ellipse((x - 100, y - 40, x + 100, y + 190), fill=skin,
+                 outline=line, width=4)
+    draw.pieslice((x - 105, y - 60, x + 105, y + 90), 180, 360, fill=hair)
+
+    for side in [-40, 40]:
+        ex = x + side
+        if blink:
+            draw.line((ex - 16, y + 75, ex + 16, y + 75), fill=line, width=5)
+        else:
+            draw.ellipse((ex - 18, y + 55, ex + 18, y + 95), fill="white",
+                         outline=line, width=3)
+            draw.ellipse((ex - 8, y + 66, ex + 8, y + 86), fill="#211A18")
+        draw.arc((ex - 22, y + 32, ex + 22, y + 62), 200, 340,
+                 fill=hair, width=7)
+
+    if mouth_open:
+        draw.ellipse((x - 24, y + 122, x + 24, y + 165), fill="#6D2525")
+        draw.ellipse((x - 14, y + 147, x + 14, y + 163), fill="#E86A6A")
     else:
-
-        shirt = "#3478D4"
-        hair = "#241B18"
-        skin = "#C98962"
-
-    # Body
-    draw.rounded_rectangle(
-        (x - 85, y + 180, x + 85, y + 470),
-        radius=35,
-        fill=shirt
-    )
-
-    # Neck
-    draw.rectangle(
-        (x - 22, y + 140, x + 22, y + 210),
-        fill=skin
-    )
-
-    # Head
-    draw.ellipse(
-        (x - 95, y - 35, x + 95, y + 175),
-        fill=skin
-    )
-
-    # Hair
-    draw.pieslice(
-        (x - 100, y - 65, x + 100, y + 110),
-        180,
-        360,
-        fill=hair
-    )
-
-    # Eyes
-    draw.ellipse(
-        (x - 48, y + 65, x - 28, y + 88),
-        fill="white"
-    )
-
-    draw.ellipse(
-        (x + 28, y + 65, x + 48, y + 88),
-        fill="white"
-    )
-
-    draw.ellipse(
-        (x - 41, y + 70, x - 33, y + 82),
-        fill="#211A18"
-    )
-
-    draw.ellipse(
-        (x + 35, y + 70, x + 43, y + 82),
-        fill="#211A18"
-    )
-
-    # Mouth animation
-    if speaking:
-        draw.ellipse(
-            (x - 18, y + 112, x + 18, y + 148),
-            fill="#6D2525"
-        )
-    else:
-        draw.arc(
-            (x - 20, y + 110, x + 20, y + 145),
-            10,
-            170,
-            fill="#6D2525",
-            width=5
-        )
-
-    # Speech bubble
-    if speaking:
-
-        draw.ellipse(
-            (x - 125, y - 130, x + 125, y - 55),
-            fill="white",
-            outline="#333333",
-            width=4
-        )
-
-        for dot in [-25, 0, 25]:
-
-            draw.ellipse(
-                (x + dot - 6, y - 100,
-                 x + dot + 6, y - 88),
-                fill="#333333"
-            )
+        draw.arc((x - 30, y + 105, x + 30, y + 150), 20, 160,
+                 fill="#6D2525", width=6)
 
 
 # =====================================
-# 5. DRAW ANIMATED FRAME
+# 5. SUBTITLES AND FRAMES
 # =====================================
 
-def make_frame_function(scene_number, speaker):
+FONT_PATHS = [
+    "/usr/share/fonts/truetype/noto/NotoSansArabic-Bold.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+]
+
+
+def load_font(size):
+
+    if not features.check("raqm"):
+        raise RuntimeError("Arabic text needs libraqm/fribidi (apt: libfribidi0).")
+
+    for path in FONT_PATHS:
+        if os.path.exists(path):
+            return ImageFont.truetype(path, size,
+                                      layout_engine=ImageFont.Layout.RAQM)
+
+    raise RuntimeError("No Arabic font found.")
+
+
+def draw_subtitle(image, text, speaker):
+
+    d = ImageDraw.Draw(image)
+    font = load_font(46)
+    rtl = {"direction": "rtl", "language": "ar"}
+
+    lines = [""]
+    for word in text.split():
+        test = (lines[-1] + " " + word).strip()
+        if lines[-1] and d.textlength(test, font=font, **rtl) > 600:
+            lines.append(word)
+        else:
+            lines[-1] = test
+
+    top = 140
+    color = "#E84A5F" if speaker == "A" else "#3478D4"
+    d.rounded_rectangle((30, top, 690, top + 40 + 78 * len(lines)),
+                        radius=30, fill="white", outline=color, width=8)
+
+    for i, value in enumerate(lines):
+        d.text((WIDTH / 2, top + 60 + 78 * i), value, font=font,
+               fill="#1F1F1F", anchor="mm", **rtl)
+
+
+def draw_title(image, title):
+
+    d = ImageDraw.Draw(image)
+    rtl = {"direction": "rtl", "language": "ar"}
+    size = 54
+    font = load_font(size)
+
+    while size > 28 and d.textlength(title, font=font, **rtl) > 600:
+        size -= 2
+        font = load_font(size)
+
+    d.rounded_rectangle((40, 25, 680, 120), radius=30, fill="#FFD54F")
+    d.text((WIDTH / 2, 72), title, font=font, fill="#1F1F1F",
+           anchor="mm", **rtl)
+
+
+def make_frame_function(place, speaker, text, speech, total, title=None):
+
+    background = draw_background(place)
+    focus_x = 260 if speaker == "A" else 460
 
     def make_frame(t):
 
-        image = Image.new(
-            "RGB",
-            (WIDTH, HEIGHT),
-            "white"
-        )
-
+        image = background.copy()
         draw = ImageDraw.Draw(image)
+        talking = t < speech and int(t * 7) % 2 == 0
 
-        draw_background(
-            draw,
-            scene_number
+        for name, x in [("A", 200), ("B", 520)]:
+            active = name == speaker and t < speech
+            bounce = int(10 * abs(np.sin(t * 6))) if active else 0
+            blink = (t + (1.3 if name == "B" else 0)) % 3 > 2.85
+            draw.ellipse((x - 110, 1150, x + 110, 1190), fill="#6B5A4E")
+            draw_character(draw, x, 560 - bounce, name,
+                           name == speaker and talking, blink)
+
+        # Gentle camera zoom toward the speaker
+        zoom = 1 + 0.07 * min(t / total, 1)
+        w, h = WIDTH / zoom, HEIGHT / zoom
+        left = (WIDTH - w) * focus_x / WIDTH
+        top = (HEIGHT - h) * 0.6
+        image = image.resize(
+            (WIDTH, HEIGHT), Image.BILINEAR,
+            box=(left, top, left + w, top + h)
         )
 
-        # Small movement while speaking
-        movement = int(
-            8 * abs(np.sin(t * 5))
-        )
-
-        draw_character(
-            draw,
-            220,
-            450 + movement,
-            "A",
-            speaker == "A" and int(t * 8) % 2 == 0
-        )
-
-        draw_character(
-            draw,
-            500,
-            450 + movement,
-            "B",
-            speaker == "B" and int(t * 8) % 2 == 0
-        )
+        # Text is drawn after the zoom so it stays still
+        draw_subtitle(image, text, speaker)
+        if title:
+            draw_title(image, title)
 
         return np.array(image)
 
@@ -480,7 +491,7 @@ async def create_voice(text, speaker, path):
     communicate = edge_tts.Communicate(
         text,
         voice,
-        rate="+5%"
+        rate="+0%"
     )
 
     await communicate.save(path)
@@ -540,14 +551,21 @@ def make_video(story):
 
                 duration = audio.duration
 
+                # Short pause after each line
+                total = duration + 0.25
+
                 frame_function = make_frame_function(
-                    scene_number,
-                    speaker
+                    scene["place"],
+                    speaker,
+                    text,
+                    duration,
+                    total,
+                    story["title"] if segment_number == 1 else None
                 )
 
                 clip = VideoClip(
                     make_frame=frame_function,
-                    duration=duration
+                    duration=total
                 )
 
                 clip = clip.set_audio(audio)

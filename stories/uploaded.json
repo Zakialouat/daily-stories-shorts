@@ -1,25 +1,25 @@
 {
   "kind": "youtube#video",
-  "etag": "Js102ELdzC-hkmVpapKa6rn0Aqk",
-  "id": "ew_tezXxYTo",
+  "etag": "ySQfsdEeUpAGG5sXvJu7jQ1K5rg",
+  "id": "HFcd7SXJap8",
   "snippet": {
-    "publishedAt": "2026-12-24T12:27:12Z",
+    "publishedAt": "2026-12-24T12:57:33Z",
     "channelId": "UCIfMmjKN9ThsezC4oRbD8dg",
-    "title": "السر ديال الكنز",
-    "description": "قصة طريفة بين ياسين وسلمى وهما كيبحثو على كنز خفي في الكوزينة.\n\n#Shorts #قصص_كرتونية #الدارجة_المغربية",
+    "title": "السر في الكوزينة",
+    "description": "قصة طريفة بين ياسين وسلمى حول مفاجأة غير متوقعة في المطبخ.\n\n#Shorts #قصص_كرتونية #قصص_مغربية",
     "thumbnails": {
       "default": {
-        "url": "https://i9.ytimg.com/vi/ew_tezXxYTo/default.jpg?sqp=CJyetNkG&rs=AOn4CLBp8GNGvjN7ykgX--jjwiVhz0bp1Q",
+        "url": "https://i9.ytimg.com/vi/HFcd7SXJap8/default.jpg?sqp=CKSstNkG&rs=AOn4CLB0sAPqR3J2LE01YxDus_g7RUnFkQ",
         "width": 120,
         "height": 90
       },
       "medium": {
-        "url": "https://i9.ytimg.com/vi/ew_tezXxYTo/mqdefault.jpg?sqp=CJyetNkG&rs=AOn4CLDXde9KkWy4OejsEMiqhuWlpU8LZw",
+        "url": "https://i9.ytimg.com/vi/HFcd7SXJap8/mqdefault.jpg?sqp=CKSstNkG&rs=AOn4CLCc74t30fRKW-qbm8J60zE1Bs3aAg",
         "width": 320,
         "height": 180
       },
       "high": {
-        "url": "https://i9.ytimg.com/vi/ew_tezXxYTo/hqdefault.jpg?sqp=CJyetNkG&rs=AOn4CLATvQ7w8XU7s8LKiw-APBIJ2YGf8g",
+        "url": "https://i9.ytimg.com/vi/HFcd7SXJap8/hqdefault.jpg?sqp=CKSstNkG&rs=AOn4CLBaiQkySJ7Te2uxz5C0lFHBHaOf3A",
         "width": 480,
         "height": 360
       }
@@ -34,8 +34,8 @@
     "categoryId": "24",
     "liveBroadcastContent": "none",
     "localized": {
-      "title": "السر ديال الكنز",
-      "description": "قصة طريفة بين ياسين وسلمى وهما كيبحثو على كنز خفي في الكوزينة.\n\n#Shorts #قصص_كرتونية #الدارجة_المغربية"
+      "title": "السر في الكوزينة",
+      "description": "قصة طريفة بين ياسين وسلمى حول مفاجأة غير متوقعة في المطبخ.\n\n#Shorts #قصص_كرتونية #قصص_مغربية"
     }
   },
   "status": {

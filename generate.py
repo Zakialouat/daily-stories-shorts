@@ -33,6 +33,7 @@ API_KEY = os.environ.get("GEMINI_API_KEY")
 YOUTUBE_API_KEY = os.environ.get("YOUTUBE_API_KEY")
 
 MODELS = [
+    "gemini-3.8-flash",
     "gemini-3.5-flash-lite"
 ]
 
@@ -63,6 +64,7 @@ PLACES = [
 def search_youtube_trends():
 
     if not YOUTUBE_API_KEY:
+        print("YouTube trends disabled: API key missing.")
         return []
 
     url = "https://www.googleapis.com/youtube/v3/search"
@@ -85,6 +87,7 @@ def search_youtube_trends():
     }
 
     try:
+
         response = requests.get(
             url,
             params=params,
@@ -101,12 +104,14 @@ def search_youtube_trends():
         ]
 
     except Exception as error:
+
         print("Trends error:", error)
+
         return []
 
 
 # =====================================
-# 2. MOROCCAN DARija STYLE
+# 2. MOROCCAN DARIJA STYLE
 # =====================================
 
 STYLE = """
@@ -134,6 +139,9 @@ STYLE = """
 - ما تستعملش تعبير مغربي إلا كان مناسب للسياق.
 - كل شخصية تهضر بطريقة طبيعية ومختلفة.
 - الحوار خاصو يبان بحال الهضرة الحقيقية.
+- استعمل كلمات مفهومة عند المغاربة من مختلف المناطق.
+- تجنب الكلمات المحلية النادرة اللي ممكن ما يفهمهاش الجميع.
+- ما تستعملش جمل طويلة ومعقدة.
 
 مثال على الأسلوب:
 
@@ -152,6 +160,9 @@ B: لا، أنا سديتو بيدي!
 
 def ask_gemini(prompt, temperature):
 
+    if not API_KEY:
+        raise ValueError("GEMINI_API_KEY is missing.")
+
     data = {
         "contents": [
             {
@@ -164,11 +175,16 @@ def ask_gemini(prompt, temperature):
         ],
         "generationConfig": {
             "responseMimeType": "application/json",
-            "temperature": temperature
+            "temperature": temperature,
+            "maxOutputTokens": 4096
         }
     }
 
     last_error = None
+
+    retryable_statuses = {
+        408, 429, 500, 502, 503, 504
+    }
 
     for model in MODELS:
 
@@ -177,53 +193,158 @@ def ask_gemini(prompt, temperature):
             f"v1beta/models/{model}:generateContent"
         )
 
-        for attempt in range(3):
+        print("Trying Gemini model:", model)
+
+        for attempt in range(4):
 
             try:
+
                 response = requests.post(
                     url,
                     json=data,
                     headers={
-                        "x-goog-api-key": API_KEY
+                        "x-goog-api-key": API_KEY,
+                        "Content-Type": "application/json"
                     },
-                    timeout=120
+                    timeout=(20, 180)
                 )
+
+                if response.status_code in retryable_statuses:
+
+                    raise requests.exceptions.HTTPError(
+                        f"Gemini temporary error "
+                        f"{response.status_code}: "
+                        f"{response.text[:1000]}",
+                        response=response
+                    )
 
                 response.raise_for_status()
 
                 result = response.json()
 
+                candidates = result.get("candidates", [])
+
+                if not candidates:
+
+                    raise ValueError(
+                        "Gemini returned no candidates: "
+                        + json.dumps(
+                            result,
+                            ensure_ascii=False
+                        )[:1500]
+                    )
+
                 parts = (
-                    result["candidates"][0]["content"]["parts"]
+                    candidates[0]
+                    .get("content", {})
+                    .get("parts", [])
                 )
 
                 content = "".join(
                     part.get("text", "")
                     for part in parts
                     if not part.get("thought")
-                )
+                ).strip()
+
+                if not content:
+
+                    raise ValueError(
+                        "Gemini returned empty content."
+                    )
+
+                if content.startswith("```"):
+
+                    content = content.replace(
+                        "```json", "", 1
+                    ).replace(
+                        "```", ""
+                    ).strip()
 
                 story = json.loads(content)
 
                 validate_story(story)
 
+                print("Gemini success:", model)
+
                 return story
+
+            except requests.exceptions.HTTPError as error:
+
+                last_error = error
+
+                status = (
+                    error.response.status_code
+                    if error.response is not None
+                    else None
+                )
+
+                print(
+                    "Gemini HTTP error:",
+                    model,
+                    status,
+                    str(error)[:500]
+                )
+
+                if status not in retryable_statuses:
+                    break
+
+            except (
+                requests.exceptions.Timeout,
+                requests.exceptions.ConnectionError
+            ) as error:
+
+                last_error = error
+
+                print(
+                    "Gemini connection error:",
+                    model,
+                    str(error)[:500]
+                )
+
+            except (
+                ValueError,
+                KeyError,
+                IndexError
+            ) as error:
+
+                last_error = error
+
+                print(
+                    "Gemini response error:",
+                    model,
+                    str(error)[:500]
+                )
 
             except Exception as error:
 
                 last_error = error
 
                 print(
-                    "Gemini error:",
+                    "Unexpected Gemini error:",
                     model,
-                    error
+                    str(error)[:500]
                 )
 
-                if attempt < 2:
-                    time.sleep(5 * (attempt + 1))
+                break
+
+            if attempt < 3:
+
+                wait_time = min(
+                    10 * (2 ** attempt),
+                    60
+                )
+
+                print(
+                    f"Retrying in {wait_time} seconds..."
+                )
+
+                time.sleep(wait_time)
+
+        print("Switching to next Gemini model...")
 
     raise RuntimeError(
-        "Gemini failed with all models."
+        "All Gemini models failed. "
+        f"Last error: {last_error}"
     ) from last_error
 
 
@@ -236,8 +357,11 @@ def validate_story(story):
     if not isinstance(story, dict):
         raise ValueError("Story must be a JSON object.")
 
-    if not story.get("title"):
+    if not isinstance(story.get("title"), str):
         raise ValueError("Missing story title.")
+
+    if not story["title"].strip():
+        raise ValueError("Story title is empty.")
 
     if not isinstance(story.get("scenes"), list):
         raise ValueError("Invalid scenes.")
@@ -249,6 +373,9 @@ def validate_story(story):
 
     for scene in story["scenes"]:
 
+        if not isinstance(scene, dict):
+            raise ValueError("Invalid scene object.")
+
         if scene.get("place") not in PLACES:
             scene["place"] = "room"
 
@@ -258,6 +385,9 @@ def validate_story(story):
             raise ValueError("Invalid dialogue.")
 
         for line in dialogue:
+
+            if not isinstance(line, dict):
+                raise ValueError("Invalid dialogue line.")
 
             if line.get("speaker") not in ["A", "B"]:
                 raise ValueError("Unknown speaker.")
@@ -276,6 +406,8 @@ def validate_story(story):
 
     if total_lines > 20:
         raise ValueError("Story is too long.")
+
+    return True
 
 
 # =====================================
@@ -390,6 +522,8 @@ B: سلمى، بنت مغربية.
 - حافظ على A و B والأماكن.
 - ما تختصرش القصة.
 - ما تضفش تعابير مغربية مصطنعة.
+- خدم بجمل قصيرة وسهلة للنطق.
+- راجع كل جملة باش ما تبانش مترجمة.
 
 {STYLE}
 
@@ -954,6 +1088,7 @@ def draw_title(image, title):
     ):
 
         size -= 2
+
         font = load_font(size)
 
     d.rounded_rectangle(
@@ -1360,7 +1495,7 @@ def upload_to_youtube(story):
 
             "privacyStatus": "private",
 
-            "selfDeclaredMadeForKids": True
+            "selfDeclaredMadeForKids": False
         }
     }
 

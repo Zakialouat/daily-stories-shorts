@@ -1,25 +1,25 @@
 {
   "kind": "youtube#video",
-  "etag": "YrdIJOouYwhpA5Su2hxDUrbagY0",
-  "id": "s5nssTfnDTo",
+  "etag": "nlDIg_XUGygWYrzmSPBsNPE11tU",
+  "id": "V5MZqpTgqqI",
   "snippet": {
-    "publishedAt": "2026-12-24T13:52:51Z",
+    "publishedAt": "2026-12-25T01:42:25Z",
     "channelId": "UCIfMmjKN9ThsezC4oRbD8dg",
-    "title": "التلفازة اللي كتشعل بوحدها",
-    "description": "قصة قصيرة مشوقة عن تلفازة كتشعل راسها كل ليلة فقت متأخر\n\n#Shorts #قصص_مغربية #الغموض",
+    "title": "الساروت الغريب",
+    "description": "ياسين وسلمى كيلقاو ساروت غريب مع ورقة فيها تاريخ اليوم والوقت بالتدقيق، وفاش كتوصل ديك اللحظة كيطرا شي عجب.\n\n#Shorts #قصص_مغربية #غموض #رعب",
     "thumbnails": {
       "default": {
-        "url": "https://i9.ytimg.com/vi/s5nssTfnDTo/default.jpg?sqp=CIjGtNkG&rs=AOn4CLCq2n8dY2nMEyaycCFNB2kCNFAnsA",
+        "url": "https://i9.ytimg.com/vi/V5MZqpTgqqI/default.jpg?sqp=CPCSt9kG&rs=AOn4CLB9d0K_nke-oaxb0QT90yMtU9lI2g",
         "width": 120,
         "height": 90
       },
       "medium": {
-        "url": "https://i9.ytimg.com/vi/s5nssTfnDTo/mqdefault.jpg?sqp=CIjGtNkG&rs=AOn4CLCWUVyacrqI7OVcOVjN0ow4NUyrDg",
+        "url": "https://i9.ytimg.com/vi/V5MZqpTgqqI/mqdefault.jpg?sqp=CPCSt9kG&rs=AOn4CLAUufyGSdHVx9Q7yZZjSVP-x69wDA",
         "width": 320,
         "height": 180
       },
       "high": {
-        "url": "https://i9.ytimg.com/vi/s5nssTfnDTo/hqdefault.jpg?sqp=CIjGtNkG&rs=AOn4CLBhNMH_ie3glcw43xLkmV8isEClbQ",
+        "url": "https://i9.ytimg.com/vi/V5MZqpTgqqI/hqdefault.jpg?sqp=CPCSt9kG&rs=AOn4CLAll-F3ksLSqbQd3DVgamKgmHfYXQ",
         "width": 480,
         "height": 360
       }
@@ -28,15 +28,16 @@
     "tags": [
       "Shorts",
       "الدارجة المغربية",
-      "تشويق",
+      "رعب خفيف",
       "قصص قصيرة",
-      "قصص مغربية"
+      "قصص مغربية",
+      "يوتيوب شورتس"
     ],
     "categoryId": "24",
     "liveBroadcastContent": "none",
     "localized": {
-      "title": "التلفازة اللي كتشعل بوحدها",
-      "description": "قصة قصيرة مشوقة عن تلفازة كتشعل راسها كل ليلة فقت متأخر\n\n#Shorts #قصص_مغربية #الغموض"
+      "title": "الساروت الغريب",
+      "description": "ياسين وسلمى كيلقاو ساروت غريب مع ورقة فيها تاريخ اليوم والوقت بالتدقيق، وفاش كتوصل ديك اللحظة كيطرا شي عجب.\n\n#Shorts #قصص_مغربية #غموض #رعب"
     }
   },
   "status": {
@@ -45,6 +46,6 @@
     "license": "youtube",
     "embeddable": true,
     "publicStatsViewable": true,
-    "selfDeclaredMadeForKids": true
+    "selfDeclaredMadeForKids": false
   }
 }
